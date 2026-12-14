@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forma del Vendor Export real de Olo (produccion, dic 2026) con datos INVENTADOS. -->
+<restaurant xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" id="100001" name="Shape Store" storename="Shape" brand="shapebrand" brandid="1" telephone="5550000000" streetaddress="1 Test St" city="Testville" zip="00000" state="PA" country="USA" latitude="0" longitude="0">
+  <supportedtimemodes><timemode>asap</timemode><timemode>advance</timemode></supportedtimemodes>
+  <status>Live</status>
+  <hours><period type="Business" day="Mon" endday="Mon" from="11:00" to="22:00"/></hours>
+  <menu>
+    <categories>
+      <category id="2001" name="Burgers" extref="" sortorder="1" description="">
+        <products>
+          <product id="900000001" chainproductid="800000001" name="Classic Burger" description="Beef" cost="12.50" extref="" isdisabled="false" minimumquantity="1" sortorder="1">
+            <modifiers>
+              <optiongroup id="700000001" chainid="600000001" description="Choose Cheese" mandatory="true" minselects="1" maxselects="1" sortorder="1">
+                <options>
+                  <option id="500000001" chainid="400000001" name="Cheddar" isdefault="true" cost="0" sortorder="1">
+                    <modifiers>
+                      <optiongroup id="700000002" chainid="600000002" description="Extra" mandatory="false" sortorder="1">
+                        <options>
+                          <option id="500000002" chainid="400000002" name="Double Cheddar" isdefault="false" cost="1.00" sortorder="1"/>
+                        </options>
+                      </optiongroup>
+                    </modifiers>
+                  </option>
+                  <option id="500000003" chainid="400000003" name="Swiss" isdefault="false" cost="0.50" sortorder="2"/>
+                </options>
+              </optiongroup>
+            </modifiers>
+            <availability>
+              <startDate xsi:nil="true"/>
+              <endDate xsi:nil="true"/>
+              <times><timerange><from day="Mon" time="11:00"/><to day="Mon" time="22:00"/></timerange></times>
+            </availability>
+            <unavailablehandoffmodes/>
+            <images><image groupname="desktop-menu" filename="burger.jpg" url="https://example.test/burger.jpg" isdefault="true"/></images>
+            <tags><tag categoryId="1" name="Popular" description=""/></tags>
+          </product>
+          <product id="900000002" chainproductid="800000002" name="Veggie Burger" description="" cost="11" extref="" isdisabled="false" sortorder="2">
+            <modifiers/>
+            <availability><startDate xsi:nil="true"/><endDate xsi:nil="true"/><times/></availability>
+            <unavailablehandoffmodes/>
+          </product>
+        </products>
+      </category>
+      <category id="2002" name="Shakes" extref="" sortorder="2" description="">
+        <products>
+          <product id="900000003" chainproductid="800000003" name="Vanilla Shake" description="" cost="6.25" extref="" isdisabled="false" sortorder="1">
+            <modifiers/>
+            <availability><startDate xsi:nil="true"/><endDate xsi:nil="true"/><times/></availability>
+          </product>
+        </products>
+      </category>
+    </categories>
+    <singleusecategories/>
+  </menu>
+  <locationattributes/>
+  <contextualpricing xsi:nil="true"/>
+</restaurant>

@@ -47,6 +47,37 @@ describe('parser del Vendor Export (SYNTHETIC)', () => {
     });
 });
 
+describe('parser del Vendor Export (forma real de produccion)', () => {
+    const real = vendorExportParser.parsear(
+        readFileSync(join(import.meta.dir, '..', '..', 'fixtures', 'vendor-export', 'real-shape.xml'), 'utf-8'));
+
+    test('la raiz <restaurant> es el vendor', () => {
+        expect(real.vendorId).toBe('100001');
+        expect(real.vendorNombre).toBe('Shape Store');
+        expect(real.categorias.map(c => c.nombre)).toEqual(['Burgers', 'Shakes']);
+    });
+
+    test('productos con chainproductid y precio desde cost', () => {
+        const p = real.categorias[0].productos[0];
+        expect(p).toMatchObject({ id: '900000001', chainId: '800000001', nombre: 'Classic Burger', precio: 12.5 });
+        expect(real.categorias[0].productos[1].precio).toBe(11);
+    });
+
+    test('optiongroups dentro de <modifiers>, opciones con chainid y anidadas', () => {
+        const g = real.categorias[0].productos[0].gruposOpciones;
+        expect(g.map(x => x.nombre)).toEqual(['Choose Cheese']);
+        expect(g[0].opciones.map(o => [o.id, o.chainId, o.nombre, o.costo])).toEqual([
+            ['500000001', '400000001', 'Cheddar', 0],
+            ['500000003', '400000003', 'Swiss', 0.5]
+        ]);
+        expect(g[0].opciones[0].gruposOpciones[0].opciones[0].nombre).toBe('Double Cheddar');
+    });
+
+    test('un producto con <modifiers/> vacio no tiene grupos', () => {
+        expect(real.categorias[0].productos[1].gruposOpciones).toEqual([]);
+    });
+});
+
 describe('aplanado con MENU_CONFIG', () => {
 
     test('solo las categorias configuradas, con su numero de menu', () => {

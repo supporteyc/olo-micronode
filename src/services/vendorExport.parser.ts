@@ -3,12 +3,16 @@ import { XMLParser } from 'fast-xml-parser';
 /**
  * Parser del Vendor Export de Olo, aislado detras de una interfaz.
  *
- * SYNTHETIC: no tenemos el XSD del Vendor Export [PEDIR-A-ANDRES]. La forma
- * que lee este parser sale de los nombres de campo de la documentacion
- * (category, product, optiongroup, option, pricing, cost, chain ids) y de un
- * fixture sintetico armado a mano: fixtures/vendor-export/synthetic.xml. El dia
- * que llegue el XSD o un export real, lo unico que cambia es este archivo: el
- * resto del servicio consume MenuOlo.
+ * La forma REAL (export de produccion, dic 2026) es:
+ *   <restaurant id name ...>
+ *     <menu><categories><category id name>
+ *       <products><product id chainproductid name cost ...>
+ *         <modifiers><optiongroup id chainid description ...>
+ *           <options><option id chainid name cost ...>
+ *             <modifiers><optiongroup>... (anidado)
+ * Ver fixtures/vendor-export/real-shape.xml. Las formas anteriores
+ * (menuexport/brands/vendors, optiongroups como contenedor) salian de la
+ * documentacion y del fixture sintetico; se siguen aceptando.
  *
  * Para tolerar la forma real sin reescribir, cada campo se busca primero como
  * atributo y despues como elemento hijo (<product id="1"> o <product><id>1</id>).
@@ -92,6 +96,12 @@ function hijos(nodo: any, contenedor: string, elemento: string): any[] {
     return Array.isArray(lista) ? lista : [lista];
 }
 
+/** Optiongroups de un producto u opcion: en el export real van dentro de <modifiers>. */
+function gruposDe(nodo: any): any[] {
+    const reales = hijos(nodo, 'modifiers', 'optiongroup');
+    return reales.length > 0 ? reales : hijos(nodo, 'optiongroups', 'optiongroup');
+}
+
 function precioPorDefecto(producto: any): number | null {
     // <pricing><price handoffmode="..." amount="..."/></pricing>: el que no
     // tiene handoffmode es el precio base. Sin pricing, cost.
@@ -129,6 +139,11 @@ export class VendorExportParserXml implements VendorExportParser {
     }
 
     private buscarVendor(raiz: any): any {
+        // Forma real: la raiz es <restaurant>.
+        const restaurante = raiz?.restaurant;
+        if (restaurante && typeof restaurante === 'object') {
+            return Array.isArray(restaurante) ? restaurante[0] ?? null : restaurante;
+        }
         const exp = raiz?.menuexport ?? raiz?.vendorexport ?? raiz;
         for (const brand of hijos(exp, 'brands', 'brand')) {
             const v = hijos(brand, 'vendors', 'vendor')[0];
@@ -154,7 +169,7 @@ export class VendorExportParserXml implements VendorExportParser {
             nombre: valor(p, 'name') ?? '',
             descripcion: valor(p, 'description') ?? '',
             precio: precioPorDefecto(p),
-            gruposOpciones: hijos(p, 'optiongroups', 'optiongroup').map(g => this.grupo(g)),
+            gruposOpciones: gruposDe(p).map(g => this.grupo(g)),
             ignorados
         };
     }
@@ -170,10 +185,10 @@ export class VendorExportParserXml implements VendorExportParser {
     private opcion(o: any): OpcionOlo {
         return {
             id: valor(o, 'id') ?? '',
-            chainId: valor(o, 'chainoptionid'),
+            chainId: valor(o, 'chainoptionid') ?? valor(o, 'chainid'),
             nombre: valor(o, 'name') ?? '',
             costo: numero(valor(o, 'cost')),
-            gruposOpciones: hijos(o, 'optiongroups', 'optiongroup').map(g => this.grupo(g))
+            gruposOpciones: gruposDe(o).map(g => this.grupo(g))
         };
     }
 }

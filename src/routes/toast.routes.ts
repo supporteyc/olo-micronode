@@ -14,6 +14,7 @@ export function toastRoutes(s: Servicios): Router {
 
     // --- Lo que consume el dashboard ---
     router.get('/menu-categories', (req, res) => { c.getMenuCategories(req, res); });
+    router.post('/menu-preview', (req, res) => { c.previewMenu(req, res); });
     router.get('/test-authentication', (req, res) => { c.testAuthentication(req, res); });
     router.get('/menu-changes', (req, res) => { c.getMenuChanges(req, res); });
 

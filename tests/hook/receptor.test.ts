@@ -28,6 +28,8 @@ function armar(env: Record<string, string> = {}) {
             [TIENDA_A]: { storeId: 'tienda-a', baseUrl: 'http://a.test', key: 'k-a' },
             [TIENDA_B]: { storeId: 'tienda-b', baseUrl: 'http://b.test', key: 'k-b' }
         }),
+        // Estos tests prueban la entrega con ordenes: se reenvia todo.
+        OLO_HOOK_FORWARD_EVENTS: '*',
         ...env
     });
     const outbox = new OutboxSqlite(':memory:');

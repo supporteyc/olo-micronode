@@ -1,4 +1,4 @@
-import { getMenuConfig } from '../config/menuConfig';
+import { getMenuConfig, type BuscarConfig } from '../config/menuConfig';
 import type { GrupoOpcionesOlo, MenuOlo } from './vendorExport.parser';
 
 /**
@@ -44,6 +44,7 @@ interface Contexto {
     filas: FilaMenu[];
     vistos: Set<string>;
     profundidadMaxima: number;
+    buscar: BuscarConfig;
 }
 
 /**
@@ -60,7 +61,7 @@ function procesarGrupo(
 ): void {
     if (nivel > ctx.profundidadMaxima) return;
 
-    const config = getMenuConfig(grupo.nombre);
+    const config = ctx.buscar(grupo.nombre);
     if (config && !config.includeItems) return;
     const menuNumber = config?.menuNumber ?? menuNumberHeredado;
 
@@ -93,16 +94,18 @@ function procesarGrupo(
     }
 }
 
-export function aplanarVendorExport(menu: MenuOlo, profundidadModificadores = 1): FilaMenu[] {
+/** buscar: el MENU_CONFIG a aplicar. El del env salvo en la vista previa del console. */
+export function aplanarVendorExport(menu: MenuOlo, profundidadModificadores = 1, buscar: BuscarConfig = getMenuConfig): FilaMenu[] {
     const ctx: Contexto = {
         menuNombre: menu.vendorNombre || 'Olo',
         filas: [],
         vistos: new Set(),
-        profundidadMaxima: profundidadModificadores
+        profundidadMaxima: profundidadModificadores,
+        buscar
     };
 
     for (const categoria of menu.categorias) {
-        const config = getMenuConfig(categoria.nombre);
+        const config = buscar(categoria.nombre);
         if (!config || !config.includeItems) continue;
 
         for (const producto of categoria.productos) {

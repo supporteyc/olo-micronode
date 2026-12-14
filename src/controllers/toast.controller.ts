@@ -32,6 +32,16 @@ export class ToastController {
         }
     }
 
+    /** POST { menuConfig } -> { arbol, filas }: la vista previa del alta en el console. No escribe nada. */
+    public async previewMenu(req: Request, res: Response): Promise<void> {
+        try {
+            res.json(await this.s.menuSync.previsualizar(req.body?.menuConfig));
+        } catch (error: any) {
+            const malConfig = /menuConfig|la fila/.test(error.message);
+            res.status(malConfig ? 400 : 502).json({ error: error.message });
+        }
+    }
+
     /** Fuerza una importacion (Vendor Export + linea base) sin esperar al scheduler. */
     public async triggerMenuSync(req: Request, res: Response): Promise<void> {
         try {

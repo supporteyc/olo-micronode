@@ -65,6 +65,8 @@ export interface Metricas {
     duplicados: number;
     firmasInvalidas: number;
     sinRuta: number;
+    /** Eventos validos que no se reenvian por OLO_HOOK_FORWARD_EVENTS. */
+    filtrados: Record<string, number>;
     entregas: { ok: number; fallos: number; descartes: number };
 }
 
@@ -88,6 +90,7 @@ export function crearReceptor(
         duplicados: 0,
         firmasInvalidas: 0,
         sinRuta: 0,
+        filtrados: {},
         entregas: { ok: 0, fallos: 0, descartes: 0 }
     };
     let worker: ReturnType<typeof setInterval> | null = null;
@@ -108,7 +111,12 @@ export function crearReceptor(
         const url = new URL(req.url);
 
         if (req.method === 'GET' && url.pathname === '/healthz') {
-            return Response.json({ status: 'OK', brands: cfg.brands.length, rutas: cfg.rutas.size });
+            return Response.json({
+                status: 'OK',
+                brands: cfg.brands.length,
+                rutas: cfg.rutas.size,
+                reenvia: cfg.reenviar === '*' ? '*' : [...cfg.reenviar]
+            });
         }
         if (req.method === 'GET' && url.pathname === '/metrics') {
             return Response.json({ ...metricas, outbox: outbox.metricas(reloj()) });
@@ -142,6 +150,16 @@ export function crearReceptor(
         if (tipo === 'Test') {
             outbox.registrar(messageId, tipo, timestamp, [], reloj());
             return Response.json({ ok: true });
+        }
+
+        // Fuera de la lista (las ordenes, por defecto): se cuenta y se confirma
+        // sin guardar el body, que trae datos de clientes. Solo queda el id
+        // para que un reintento de Olo no se cuente dos veces.
+        if (cfg.reenviar !== '*' && !cfg.reenviar.has(tipo)) {
+            const nuevo = outbox.registrar(messageId, tipo, timestamp, [], reloj());
+            if (nuevo) metricas.filtrados[tipo] = (metricas.filtrados[tipo] ?? 0) + 1;
+            else metricas.duplicados++;
+            return Response.json({ ok: true, filtrado: true });
         }
 
         // Desde aca siempre 200: el evento es de Olo y es legitimo. Un 4xx haria

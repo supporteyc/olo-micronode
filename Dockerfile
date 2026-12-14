@@ -1,19 +1,25 @@
-# Es la misma imagen que oven/bun:1-alpine -mismo digest- pero servida por el
-# cache publico de Google en vez de Docker Hub.
+# La imagen base sale del registro publico de Amazon (ECR), no de Docker Hub,
+# igual que en ec4-console, ec4toast-node y ec4onsign-node.
 #
-# Docker Hub limita las descargas anonimas por IP, y la IP del builder de Zeabur
-# la comparten muchos proyectos: el pull empezo a devolver 429 y despues a
-# colgarse reintentando, con el deploy en "Building" por 20 minutos sin que el
-# codigo tuviera nada que ver. mirror.gcr.io no tiene ese limite.
-FROM mirror.gcr.io/oven/bun:1-alpine
+# Docker Hub limita los pulls anonimos por IP y los builders comparten IP con
+# muchos proyectos: devolvia 429. Se paso a mirror.gcr.io (el cache de Google) y
+# en Railway ese tambien empezo a devolver 429 en los otros repos.
+#
+# oven/bun no esta en ECR, asi que se parte de la imagen oficial de Node y Bun
+# se instala desde npm, fijado a una version. Debian y no Alpine: Bun y los
+# motores de Prisma traen binarios para glibc sin vueltas.
+FROM public.ecr.aws/docker/library/node:22-slim
+
+# openssl: lo necesitan los motores de Prisma para detectar la version al
+# generar el cliente. curl: para revisar el nodo desde la Console de Railway
+# (la imagen slim no trae ni curl ni wget).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g bun@1.4.3 \
+    && bun --version
 
 WORKDIR /app
-
-# openssl es obligatorio: sin el, Prisma no puede detectar la version de OpenSSL
-# al generar el cliente, asume 1.1 por defecto y baja el motor equivocado. En
-# tiempo de ejecucion falla con "libssl.so.1.1: No such file or directory",
-# porque Alpine moderno trae OpenSSL 3.
-RUN apk update && apk add --no-cache bash openssl
 
 # El lockfile va antes del codigo para que Docker reuse la capa de dependencias
 # mientras solo cambie el codigo. --frozen-lockfile obliga a instalar las

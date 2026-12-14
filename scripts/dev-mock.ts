@@ -83,7 +83,9 @@ lanzar('hook', 'src/hook.ts', {
     HOOK_DB_PATH: '.data/dev-mock-hook.sqlite',
     OLO_WEBHOOK_SECRET: SECRETO,
     OLO_WEBHOOK_URL: `http://localhost:${PUERTO_HOOK}/olo/webhook`,
-    OLO_HOOK_ROUTES: JSON.stringify({ [VENDOR]: { storeId: 'tienda-mock', baseUrl: `http://localhost:${PUERTO_NODE}`, key: KEY } })
+    OLO_HOOK_ROUTES: JSON.stringify({ [VENDOR]: { storeId: 'tienda-mock', baseUrl: `http://localhost:${PUERTO_NODE}`, key: KEY } }),
+    // El mock reproduce escenarios del tablero: se reenvian tambien las ordenes.
+    OLO_HOOK_FORWARD_EVENTS: '*'
 });
 
 console.log(`

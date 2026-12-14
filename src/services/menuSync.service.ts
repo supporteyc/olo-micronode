@@ -6,6 +6,7 @@ import { businessDateEnZona, horaMinutoEnZona } from '../lib/tiempo';
 import { OloApiService, OloHttpError, type OchentaYSeis } from './oloApi.service';
 import { vendorExportParser, type MenuOlo, type VendorExportParser } from './vendorExport.parser';
 import { aplanarVendorExport, fusionarOchentaYSeis, recolectarCategorias } from './menuFlatten.service';
+import { buscadorDe } from '../config/menuConfig';
 import { planificar, describirCambios } from './menuDiff.service';
 import { changeLogService } from './changeLog.service';
 import { menuItemService } from './menuItem.service';
@@ -520,6 +521,56 @@ export class MenuSyncService {
                 includeSubGroups: config ? config.includeSubGroups : null
             };
         });
+    }
+
+    /**
+     * Para el alta en el console: las categorias del menu y lo que llegaria a la
+     * pantalla con un MENU_CONFIG que todavia no es el de la tienda. No escribe
+     * nada. Mismas formas que la previa de Toast del console (NodoGrupo y
+     * FilaPrevia), para que el wizard sea el mismo con los dos POS.
+     *
+     * El stock sale de la lista 86 de Olo; si no responde, todo sale disponible
+     * y agotadosConocidos queda en false.
+     */
+    public async previsualizar(menuConfig: unknown): Promise<{
+        arbol: { nombre: string; items: number; total: number; hijos: never[] }[];
+        filas: {
+            posId: string; menuNumber: number; tipo: 'PRODUCT' | 'MODIFIER'; grupo: string; padre: string;
+            nombre: string; descripcion: string; precio: string | null; enStock: boolean;
+        }[];
+        agotadosConocidos: boolean;
+    }> {
+        const buscar = buscadorDe(menuConfig ?? []);
+        if (!this.ultimoMenu) {
+            this.ultimoMenu = this.parser.parsear(await this.d.oloApi.descargarVendorExport());
+        }
+        const menu = this.ultimoMenu;
+
+        let agotados = new Set<string>();
+        let agotadosConocidos = true;
+        try {
+            agotados = (await this.d.oloApi.fetchOchentaYSeis()).posIds;
+        } catch {
+            agotadosConocidos = false;
+        }
+
+        const filas = fusionarOchentaYSeis(aplanarVendorExport(menu, this.cfg.modifierDepth, buscar), agotados).filas;
+        return {
+            // Las categorias de Olo son planas: no hay subgrupos.
+            arbol: menu.categorias.map(c => ({ nombre: c.nombre, items: c.productos.length, total: c.productos.length, hijos: [] })),
+            filas: filas.map(f => ({
+                posId: f.pos_id,
+                menuNumber: f.menu_number ?? 0,
+                tipo: f.item_type,
+                grupo: f.category,
+                padre: f.parent_group,
+                nombre: f.name,
+                descripcion: f.description,
+                precio: f.price,
+                enStock: f.in_stock
+            })),
+            agotadosConocidos
+        };
     }
 
     /**

@@ -120,3 +120,24 @@ export function getMenuConfig(groupName: string | null | undefined): MenuConfigO
 export function menuConfigSize(): number {
     return CATEGORY_TO_MENU_NUMBER.size;
 }
+
+/** Busca la config de un grupo. La del env por defecto; la previa pasa otra. */
+export type BuscarConfig = (groupName: string | null | undefined) => MenuConfigOption | null;
+
+/**
+ * Un MENU_CONFIG que no es el del env (el que se esta armando en el console),
+ * con las mismas reglas: booleanos opcionales, claves normalizadas.
+ */
+export function buscadorDe(entradas: unknown): BuscarConfig {
+    if (!Array.isArray(entradas)) throw new Error('menuConfig debe ser un array [["Grupo", 1, true, true], ...]');
+    const mapa = new Map<string, MenuConfigOption>();
+    entradas.forEach((fila: any, i: number) => {
+        if (!Array.isArray(fila) || typeof fila[0] !== 'string' || typeof fila[1] !== 'number') {
+            throw new Error(`la fila ${i} no es ["grupo", numero, bool, bool]`);
+        }
+        mapa.set(normalizeMenuConfigKey(fila[0]), {
+            menuNumber: fila[1], includeItems: fila[2] !== false, includeSubGroups: fila[3] !== false
+        });
+    });
+    return nombre => mapa.get(normalizeMenuConfigKey(nombre)) ?? null;
+}

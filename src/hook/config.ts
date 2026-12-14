@@ -15,6 +15,14 @@ import { ErrorDeConfiguracion } from '../config/olo';
  *
  * Rutas: que tienda atiende cada restaurante de Olo.
  *   OLO_HOOK_ROUTES={"10000000000000001":{"storeId":"miami-1","baseUrl":"https://miami-1.internal","key":"..."}}
+ * Con CONSOLE_URL + OLO_HOOK_CONSOLE_TOKEN las rutas salen del console (las
+ * tiendas Olo dadas de alta ahi) y se refrescan solas; las del env quedan de
+ * respaldo y el console gana si las dos traen el mismo restaurante.
+ *
+ * Eventos que se reenvian: OLO_HOOK_FORWARD_EVENTS. Sin definir, solo menu,
+ * agotados y estado de tienda: los de ordenes traen nombre, telefono y correo
+ * de clientes y no se guardan ni se reenvian. "*" reenvia todo (tablero de
+ * pickup); si no, una lista separada por comas.
  */
 
 export interface BrandHook {
@@ -31,6 +39,12 @@ export interface RutaTienda {
     key: string;
 }
 
+/** Lo que se reenvia sin OLO_HOOK_FORWARD_EVENTS: nada con datos de clientes. */
+export const REENVIO_POR_DEFECTO = [
+    'MenuItemAvailabilityChanged', 'VendorMenuExportComplete',
+    'VendorAvailabilityChanged', 'VendorTemporarilyDisabled'
+];
+
 export interface ConfigHook {
     port: number;
     dbPath: string;
@@ -44,6 +58,22 @@ export interface ConfigHook {
     alertarTrasIntentos: number;
     /** Dias que se conservan dedup y entregados. */
     retencionDias: number;
+    /** Tipos de evento que se guardan y reenvian. '*' = todos. */
+    reenviar: Set<string> | '*';
+    /** De donde sacar las rutas de las tiendas, si se configura. */
+    console: { url: string; token: string; cadaMs: number } | null;
+}
+
+/** Lee un objeto {"vendorId": {storeId, baseUrl, key}} y valida cada ruta. */
+export function parsearRutas(obj: unknown): Map<string, RutaTienda> {
+    const rutas = new Map<string, RutaTienda>();
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('debe ser un objeto {vendorId: ruta}');
+    for (const [clave, r] of Object.entries<any>(obj)) {
+        if (!/^\d+$/.test(clave)) throw new Error(`la clave "${clave}" debe ser el id numerico del restaurante (como string)`);
+        if (!r?.storeId || !r?.baseUrl) throw new Error(`la ruta ${clave} necesita storeId y baseUrl`);
+        rutas.set(clave, { storeId: String(r.storeId), baseUrl: String(r.baseUrl).replace(/\/$/, ''), key: String(r.key ?? '') });
+    }
+    return rutas;
 }
 
 type Env = Record<string, string | undefined>;
@@ -74,22 +104,26 @@ export function leerConfigHook(env: Env = process.env): ConfigHook {
         if (b.url && !/^https?:\/\//.test(b.url)) problemas.push(`La URL del brand ${b.key} debe ser absoluta`);
     }
 
-    const rutas = new Map<string, RutaTienda>();
+    let rutas = new Map<string, RutaTienda>();
     const crudoRutas = (env.OLO_HOOK_ROUTES || '').trim();
     if (crudoRutas) {
         try {
             // Las claves de un objeto JSON siempre son strings: los ids de 17
             // digitos llegan intactos sin parseo especial.
-            const obj = JSON.parse(crudoRutas);
-            for (const [clave, r] of Object.entries<any>(obj)) {
-                if (!/^\d+$/.test(clave)) throw new Error(`la clave "${clave}" debe ser el id numerico del restaurante (como string)`);
-                if (!r?.storeId || !r?.baseUrl) throw new Error(`la ruta ${clave} necesita storeId y baseUrl`);
-                rutas.set(clave, { storeId: String(r.storeId), baseUrl: String(r.baseUrl).replace(/\/$/, ''), key: String(r.key ?? '') });
-            }
+            rutas = parsearRutas(JSON.parse(crudoRutas));
         } catch (e: any) {
             problemas.push(`OLO_HOOK_ROUTES mal escrito: ${e.message}`);
         }
     }
+
+    const crudoReenvio = (env.OLO_HOOK_FORWARD_EVENTS || '').trim();
+    const reenviar: Set<string> | '*' = crudoReenvio === '*'
+        ? '*'
+        : new Set(crudoReenvio ? crudoReenvio.split(',').map(t => t.trim()).filter(Boolean) : REENVIO_POR_DEFECTO);
+
+    const consoleUrl = (env.CONSOLE_URL || '').trim().replace(/\/+$/, '');
+    const consoleToken = (env.OLO_HOOK_CONSOLE_TOKEN || '').trim();
+    if (consoleUrl && !consoleToken) problemas.push('Con CONSOLE_URL hace falta OLO_HOOK_CONSOLE_TOKEN para pedirle las rutas');
 
     const cfg: ConfigHook = {
         port: Number(env.HOOK_PORT || env.PORT || 8090),
@@ -100,7 +134,11 @@ export function leerConfigHook(env: Env = process.env): ConfigHook {
         entregaTimeoutMs: Number(env.HOOK_DELIVERY_TIMEOUT_MS || 15_000),
         backoffMaxMs: Number(env.HOOK_BACKOFF_MAX_MS || 5 * 60_000),
         alertarTrasIntentos: Number(env.HOOK_ALERT_AFTER_ATTEMPTS || 5),
-        retencionDias: Number(env.HOOK_RETENTION_DAYS || 7)
+        retencionDias: Number(env.HOOK_RETENTION_DAYS || 7),
+        reenviar,
+        console: consoleUrl && consoleToken
+            ? { url: consoleUrl, token: consoleToken, cadaMs: Number(env.HOOK_ROUTES_REFRESH_MS || 60_000) }
+            : null
     };
 
     if (problemas.length > 0) throw new ErrorDeConfiguracion(problemas);

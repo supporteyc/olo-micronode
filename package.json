@@ -7,7 +7,7 @@
   "license": "ISC",
   "scripts": {
     "dev": "bun run --hot src/index.ts",
-    "start": "bun run src/index.ts",
+    "start": "bun run src/boot.ts",
     "start:hook": "bun run src/hook.ts",
     "mock:olo": "bun run tools/mock-olo/server.ts",
     "replay": "bun run tools/replay/replay.ts",

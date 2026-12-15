@@ -1,6 +1,11 @@
 import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
 
+// En Railway la config de Olo la manda el console al arrancar el nodo: el
+// script la pide igual, si no correria en mock.
+import { pedirConfig } from '../src/config/consola';
+await pedirConfig();
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { XMLParser } from 'fast-xml-parser';
 import { leerConfigOlo } from '../src/config/olo';
